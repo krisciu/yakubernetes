@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""
+Yakubectl - A Yakub-themed wrapper for kubectl
+
+This script intercepts kubectl commands, translates Yakub-themed terminology
+to standard Kubernetes terms, executes kubectl, and translates the output back.
+"""
+
+import sys
+import os
+
+# Add lib directory to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'lib'))
+
+from translator import YakubTranslator
+from kubectl_wrapper import KubectlWrapper
+from formatter import YakubFormatter
+
+
+def main():
+    """Main entry point for yakubectl."""
+    # Get command line arguments (excluding the script name)
+    args = sys.argv[1:]
+    
+    # Initialize components
+    translator = YakubTranslator()
+    kubectl = KubectlWrapper()
+    formatter = YakubFormatter()
+    
+    # Show banner if requested
+    if translator.should_show_banner(args):
+        formatter.print_banner()
+        args = [arg for arg in args if arg != '--with-banner']
+    
+    # Check for yakub-off mode (passthrough)
+    yakub_off = translator.is_yakub_off_mode(args)
+    
+    # Remove Yakub-specific flags
+    args = translator.remove_yakub_flags(args)
+    
+    # If no arguments, show help
+    if not args:
+        args = ['--help']
+    
+    # Translate Yakub commands to kubectl commands (if not in yakub-off mode)
+    if not yakub_off:
+        kubectl_args = translator.translate_command_to_kubectl(args)
+    else:
+        kubectl_args = args
+    
+    # Check if this is an interactive command
+    if kubectl.should_run_interactive(kubectl_args):
+        # Run in interactive mode (no output translation)
+        exit_code = kubectl.execute_interactive(kubectl_args)
+        sys.exit(exit_code)
+    
+    # Execute kubectl and capture output
+    stdout, stderr, exit_code = kubectl.execute(kubectl_args)
+    
+    # Translate output back to Yakub terminology (if not in yakub-off mode)
+    if not yakub_off:
+        if stdout:
+            translated_stdout = translator.translate_output_to_yakub(stdout)
+            colored_stdout = formatter.colorize_output(translated_stdout)
+            print(colored_stdout, end='')
+        
+        if stderr:
+            translated_stderr = translator.translate_output_to_yakub(stderr)
+            colored_stderr = formatter.colorize_output(translated_stderr)
+            print(colored_stderr, end='', file=sys.stderr)
+    else:
+        # Passthrough mode - no translation
+        if stdout:
+            print(stdout, end='')
+        if stderr:
+            print(stderr, end='', file=sys.stderr)
+    
+    sys.exit(exit_code)
+
+
+if __name__ == '__main__':
+    main()
+

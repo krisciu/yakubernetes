@@ -1,0 +1,23 @@
+# Example Yakubernetes manifest
+# This is still a valid Kubernetes Pod manifest, but with themed names
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: yakub-experiment-001
+  labels:
+    scientist: yakub
+    generation: first
+    island: patmos
+spec:
+  containers:
+  - name: specimen-alpha
+    image: nginx:latest
+    ports:
+    - containerPort: 80
+    env:
+    - name: EXPERIMENT_TYPE
+      value: "selective-breeding"
+    - name: ISLAND
+      value: "patmos"
+
